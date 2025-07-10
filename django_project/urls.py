@@ -21,4 +21,5 @@ urlpatterns = [
     path('',include('django_app.urls')),
     path('admin/', admin.site.urls),
     
+    
 ]
