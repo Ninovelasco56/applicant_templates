@@ -8,6 +8,24 @@
 <body class="bg-light py-5 px-4">
   <div class="container">
     <h2 class="mb-4">📋 Submitted Applications</h2>
+    <form method="GET" class="mb-3">
+  <label>Sort by:</label>
+  <select name="sort" onchange="this.form.submit()">
+    <option value="status">Status</option>
+    <option value="name">Name</option>
+    <option value="date">Date Applied</option>
+  </select>
+
+  <label class="ms-3">Filter by Date:</label>
+  <select name="date" onchange="this.form.submit()">
+    <option value="">All</option>
+    <option value="today">Today</option>
+    <option value="week">This Week</option>
+    <option value="month">This Month</option>
+    <option value="year">This Year</option>
+  </select>
+</form>
+
     <table class="table table-bordered table-hover">
       <thead class="table-dark text-center">
         <tr>
@@ -32,15 +50,37 @@
   {% endif %}
 </td>
           <td>
-            <form method="POST" action="{% url 'update_status' app.id %}">
-              {% csrf_token %}
-              <select name="status" class="form-select" onchange="this.form.submit()">
-                {% for value, label in status_choices %}
-                <option value="{{ value }}" {% if app.status == value %}selected{% endif %}>{{ label }}</option>
-                {% endfor %}
-              </select>
-            </form>
-          </td>
+  <form method="POST" action="{% url 'update_status' app.id %}">
+    {% csrf_token %}
+    <select name="status" class="form-select" onchange="handleStatusChange(this, '{{ app.id }}')">
+      {% for value, label in status_choices %}
+      <option value="{{ value }}" {% if app.status == value %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+
+    <div id="date-picker-{{ app.id }}" class="mt-2" style="display:none;">
+      <label class="form-label">Select Schedule:</label>
+      <input type="datetime-local" name="scheduled_date" class="form-control" />
+      <button type="submit" class="btn btn-sm btn-success mt-2">Confirm Schedule</button>
+    </div>
+  </form>
+</td>
+
+<script>
+  function handleStatusChange(select, appId) {
+    const val = select.value;
+    const dateDiv = document.getElementById(`date-picker-${appId}`);
+    const needsDate = ['for_interview', 'demo_scheduled', 'psych_test'];
+
+    if (needsDate.includes(val)) {
+      dateDiv.style.display = 'block';
+    } else {
+      dateDiv.style.display = 'none';
+      select.form.submit();
+    }
+  }
+</script>
+
         </tr>
         {% empty %}
         <tr>
