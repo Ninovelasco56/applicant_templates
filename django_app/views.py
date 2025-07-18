@@ -182,3 +182,19 @@ def sample_login_view(request):
             messages.error(request, '❌ Invalid email or password.')
 
     return render(request, 'sample_login.html')
+
+
+def view_applicants(request):
+    sort_by = request.GET.get('sort', '-created_at')  # Default: latest first
+    status_filter = request.GET.get('status')          # Optional status filter
+
+    applicants = Application.objects.all().order_by(sort_by)
+    if status_filter:
+        applicants = applicants.filter(status=status_filter)
+
+    context = {
+        'applicants': applicants,
+        'current_sort': sort_by,
+        'status_filter': status_filter,
+    }
+    return render(request, 'view_applicants.html', context)

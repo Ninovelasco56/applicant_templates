@@ -4,35 +4,159 @@
   <meta charset="UTF-8" />
   <title>Submit Application</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <style>
+    body {
+      background-color: #f8f9fa;
+      font-size: 0.95rem;
+    }
+    .form-label {
+      font-weight: 500;
+    }
+    .section-title {
+      font-size: 1rem;
+      margin-top: 1.5rem;
+      color: maroon;
+      font-weight: 600;
+    }
+    .btn-maroon {
+      background-color: maroon;
+      color: white;
+    }
+    .btn-maroon:hover {
+      background-color: #800000;
+    }
+    .form-section {
+      background: white;
+      border-radius: 0.5rem;
+      padding: 1.5rem;
+      margin-bottom: 1rem;
+      box-shadow: 0 0 8px rgba(0, 0, 0, 0.05);
+    }
+  </style>
 </head>
-<body class="bg-light py-5 px-4">
+<body class="py-5 px-3">
   <div class="container">
-    <h2 class="mb-4 fw-semibold">📨 Applicant Submission</h2>
+    <h2 class="mb-4 fw-semibold text-center text-maroon">Applicant Submission</h2>
 
     <form method="POST" enctype="multipart/form-data" action="{% url 'submit_application' %}">
       {% csrf_token %}
-      <div class="mb-3">
-        <label for="firstName" class="form-label">First Name</label>
-        <input type="text" name="firstName" class="form-control" required />
+
+      <div class="form-section">
+        <div class="row">
+          <div class="col-md-6 mb-3">
+            <label for="firstName" class="form-label">First Name</label>
+            <input type="text" name="firstName" class="form-control" required />
+          </div>
+          <div class="col-md-6 mb-3">
+            <label for="lastName" class="form-label">Last Name</label>
+            <input type="text" name="lastName" class="form-control" required />
+          </div>
+          <div class="col-md-6 mb-3">
+            <label for="email" class="form-label">Email</label>
+            <input type="email" name="email" class="form-control" required />
+          </div>
+          <div class="col-md-6 mb-3">
+            <label for="contact" class="form-label">Contact Number</label>
+            <input type="text" name="contact" class="form-control" required />
+          </div>
+          <div class="col-12 mb-3">
+            <label for="address" class="form-label">Address</label>
+            <input type="text" name="address" class="form-control" required />
+          </div>
+        </div>
       </div>
-      <div class="mb-3">
-        <label for="lastName" class="form-label">Last Name</label>
-        <input type="text" name="lastName" class="form-control" required />
+
+      <div class="form-section">
+        <div class="section-title">Educational Background</div>
+        <div id="educationFields">
+          <div class="input-group mb-2">
+            <input type="text" name="education[]" class="form-control" placeholder="e.g. BS Information Technology - XYZ University" required />
+            <button type="button" class="btn btn-outline-danger" onclick="removeField(this)">×</button>
+          </div>
+        </div>
+        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="addField('educationFields', 'education[]')">Add Education</button>
       </div>
-      <div class="mb-3">
-        <label for="email" class="form-label">Email</label>
-        <input type="email" name="email" class="form-control" required />
+
+      <div class="form-section">
+        <div class="section-title">Work Experience</div>
+        <div id="workFields">
+          <div class="input-group mb-2">
+            <input type="text" name="work[]" class="form-control" placeholder="e.g. IT Support - ABC Corp" required />
+            <button type="button" class="btn btn-outline-danger" onclick="removeField(this)">×</button>
+          </div>
+        </div>
+        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="addField('workFields', 'work[]')">Add Work</button>
       </div>
-      <div class="mb-3">
-        <label for="contact" class="form-label">Contact Number</label>
-        <input type="text" name="contact" class="form-control" required />
+
+      <div class="form-section">
+        <div class="section-title">Emergency Contact</div>
+        <div class="mb-3">
+          <input type="text" name="emergency_contact" class="form-control" placeholder="Name - Relationship - Contact #" required />
+        </div>
       </div>
-      <div class="mb-3">
-        <label for="resume" class="form-label">Resume (PDF)</label>
-        <input type="file" name="resume" class="form-control" accept="application/pdf" required />
+
+      <div class="form-section">
+        <div class="section-title">Department Applying For</div>
+        <select name="department" class="form-select mb-3" required>
+          <option value="" selected disabled>Select Department</option>
+          <option value="BSIT">BSIT</option>
+          <option value="BSBA">BSBA</option>
+          <option value="BSED-English">BSED-English</option>
+          <option value="BSED-Math">BSED-Math</option>
+          <option value="BSEntrep">BSEntrep</option>
+          <option value="BSHRM">BSHRM</option>
+        </select>
       </div>
-      <button type="submit" class="btn btn-primary">Submit Application</button>
+
+      <div class="form-section">
+        <div class="section-title">Resume & Other Files</div>
+        <div class="mb-3">
+          <label for="resume" class="form-label">Resume (PDF)</label>
+          <input type="file" name="resume" class="form-control" accept="application/pdf" required />
+        </div>
+        <div class="mb-3">
+          <label for="files" class="form-label">Additional Files</label>
+          <input type="file" name="files" class="form-control" multiple />
+        </div>
+        <div class="form-check">
+          <input type="checkbox" class="form-check-input" name="documents[]" value="Diploma" />
+          <label class="form-check-label">Diploma</label>
+        </div>
+        <div class="form-check">
+          <input type="checkbox" class="form-check-input" name="documents[]" value="TOR" />
+          <label class="form-check-label">Transcript of Records (TOR)</label>
+        </div>
+        <div class="form-check">
+          <input type="checkbox" class="form-check-input" name="documents[]" value="PSA" />
+          <label class="form-check-label">PSA Birth Certificate</label>
+        </div>
+        <div class="form-check">
+          <input type="checkbox" class="form-check-input" name="documents[]" value="Certificates" />
+          <label class="form-check-label">Certificates</label>
+        </div>
+      </div>
+
+      <div class="text-end">
+        <button type="submit" class="btn btn-maroon">Submit Application</button>
+      </div>
     </form>
   </div>
+
+  <script>
+    function addField(sectionId, inputName) {
+      const container = document.getElementById(sectionId);
+      const wrapper = document.createElement('div');
+      wrapper.className = 'input-group mb-2';
+      wrapper.innerHTML = `
+        <input type="text" name="${inputName}" class="form-control" required />
+        <button type="button" class="btn btn-outline-danger" onclick="removeField(this)">×</button>
+      `;
+      container.appendChild(wrapper);
+    }
+
+    function removeField(btn) {
+      btn.parentElement.remove();
+    }
+  </script>
 </body>
 </html>
