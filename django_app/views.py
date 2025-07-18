@@ -1,10 +1,17 @@
+from datetime import datetime, timedelta
+import random
+import string
+
 from django.shortcuts import render, redirect
 from django.core.mail import send_mail
-from .models import Application
+from django.contrib import messages
+from django.contrib.auth import authenticate, login
 from django.contrib.auth.models import User
 from django.db.models import Case, When, Value, IntegerField
 from django.utils import timezone
-from datetime import datetime, timedelta
+from django.conf import settings
+
+from .models import Application
 
 
 def submit_application(request):
@@ -16,6 +23,7 @@ def submit_application(request):
             contact=request.POST['contact'],
             resume=request.FILES['resume']
         )
+
         send_mail(
             'Application Received',
             f"Thank you {app.first_name}, we received your application!",
@@ -23,41 +31,18 @@ def submit_application(request):
             [app.email],
             fail_silently=False,
         )
+
         return redirect('thank_you')
+
     return render(request, 'applicant_form.html')
 
-# def view_applications(request):
-    
-#     applications = Application.objects.all()
-#     return render(request, 'view_applications.html', {
-#         'applications': applications,
-#         'status_choices': Application.STATUS_CHOICES
-#     })
-
-
-# def view_applications(request):
-#     status_order = ['pending', 'demo_scheduled', 'for_interview', 'psych_test', 'hired', 'failed']
-#     status_ordering = Case(
-#         *[When(status=status, then=Value(index)) for index, status in enumerate(status_order)],
-#         output_field=IntegerField()
-#     )
-#     applications = Application.objects.annotate(
-#         status_priority=status_ordering
-#     ).order_by('status_priority', 'created_at')  # oldest first within each status
-
-#     return render(request, 'view_applications.html', {
-#         'applications': applications,
-#         'status_choices': Application.STATUS_CHOICES
-#     })
 
 def view_applications(request):
     sort = request.GET.get('sort', 'status')  # default sort by status
     date_filter = request.GET.get('date')  # today, week, month, year
 
-    # Step 1: Start with all applications
     qs = Application.objects.all()
 
-    # Step 2: Date filtering
     if date_filter == 'today':
         qs = qs.filter(created_at__date=datetime.today())
     elif date_filter == 'week':
@@ -70,13 +55,11 @@ def view_applications(request):
         year_ago = datetime.now() - timedelta(days=365)
         qs = qs.filter(created_at__gte=year_ago)
 
-    # Step 3: Sorting
     if sort == 'name':
         qs = qs.order_by('last_name', 'first_name')
     elif sort == 'date':
         qs = qs.order_by('-created_at')
     else:
-        # Custom status ordering
         status_order = ['pending', 'demo_scheduled', 'for_interview', 'psych_test', 'hired', 'failed']
         status_ordering = Case(
             *[When(status=status, then=Value(index)) for index, status in enumerate(status_order)],
@@ -84,77 +67,11 @@ def view_applications(request):
         )
         qs = qs.annotate(status_priority=status_ordering).order_by('status_priority', 'created_at')
 
-    # Final render
     return render(request, 'view_applications.html', {
         'applications': qs,
         'status_choices': Application.STATUS_CHOICES
     })
 
-
-# def update_status(request, app_id):
-    
-#     app = Application.objects.get(id=app_id)
-    
-#     if request.method == 'POST':
-#         new_status = request.POST['status']
-#         app.status = new_status
-#         app.save()
-
-        
-#         # Email logic for specific steps
-#         if new_status == 'demo_scheduled':
-#             send_mail(
-#                 'Demo Teaching Schedule',
-#                 f"Hi {app.first_name}, your demo is scheduled soon.",
-#                 'princevelasco56@gmail.com',
-#                 [app.email],
-#                 fail_silently=False,
-#             )
-#         elif new_status == 'for_interview':
-#             # Sample: Auto-set interview 2 days from now (for now)
-#             interview_date = timezone.now() + timezone.timedelta(days=2)
-#             app.interview_date = interview_date
-#             app.save()
-#             send_mail(
-#                 'Interview Scheduled',
-#                 f"{app.first_name}, your interview is scheduled on {interview_date.strftime('%Y-%m-%d %I:%M %p')}.",
-#                 'princevelasco56@gmail.com',
-#                 [app.email],
-#                 fail_silently=False,
-#             )
-#         elif new_status == 'failed':
-#             send_mail(
-#                 'Application Result',
-#                 f"Dear {app.first_name}, unfortunately you did not pass.",
-#                 'princevelasco56@gmail.com',
-#                 [app.email],
-#                 fail_silently=False,
-#             )
-#         elif new_status == 'hired':
-#     # Auto-create Django user account if not already exists
-#             if not User.objects.filter(username=app.email).exists():
-#                 full_name = f"{app.first_name}{app.last_name}".replace(" ", "").lower()
-#                 default_password = f"{full_name}1234"
-#                 User.objects.create_user(
-#                     username=app.email,
-#                     email=app.email,
-#                     password=default_password,
-#                     first_name=app.first_name,
-#                     last_name=app.last_name
-#                 )
-#                 # Optional: Send email with login details
-#                 send_mail(
-#                     'You Are Hired!',
-#                     f"Congrats {app.first_name}! Your account has been created.\n\nUsername: {app.email}\nPassword: {default_password}",
-#                     'princevelasco56@gmail.com',
-#                     [app.email],
-#                     fail_silently=False,
-#                 )
-
-
-    
-
-#     return redirect('view_applications')
 
 def update_status(request, app_id):
     app = Application.objects.get(id=app_id)
@@ -164,11 +81,14 @@ def update_status(request, app_id):
         app.status = new_status
 
         scheduled_date_str = request.POST.get('scheduled_date')
+
         if new_status in ['for_interview', 'demo_scheduled', 'psych_test'] and scheduled_date_str:
             app.scheduled_date = scheduled_date_str
             app.save()
 
-            readable_date = timezone.datetime.strptime(scheduled_date_str, "%Y-%m-%dT%H:%M").strftime('%B %d, %Y %I:%M %p')
+            readable_date = timezone.datetime.strptime(
+                scheduled_date_str, "%Y-%m-%dT%H:%M"
+            ).strftime('%B %d, %Y %I:%M %p')
 
             subject_map = {
                 'for_interview': 'Interview Scheduled',
@@ -191,6 +111,7 @@ def update_status(request, app_id):
             )
         else:
             app.save()
+
             if new_status == 'failed':
                 send_mail(
                     'Application Result',
@@ -199,20 +120,27 @@ def update_status(request, app_id):
                     [app.email],
                     fail_silently=False,
                 )
+
             elif new_status == 'hired':
                 if not User.objects.filter(username=app.email).exists():
-                    full_name = f"{app.first_name}{app.last_name}".replace(" ", "").lower()
-                    default_password = f"{full_name}1234"
-                    User.objects.create_user(
+                    random_password = ''.join(random.choices(string.ascii_letters + string.digits, k=10))
+
+                    user = User.objects.create_user(
                         username=app.email,
                         email=app.email,
-                        password=default_password,
+                        password=random_password,
                         first_name=app.first_name,
                         last_name=app.last_name
                     )
+
                     send_mail(
-                        'You Are Hired!',
-                        f"Congrats {app.first_name}! Your account has been created.\n\nUsername: {app.email}\nPassword: {default_password}",
+                        'You Are Hired! 🎉',
+                        f"""Congrats {app.first_name}! Your account has been created. ✅
+
+Username: {app.email}
+Password: {random_password}
+
+Login here 👉 http://localhost:8000/sample-login/ 👈""",
                         'princevelasco56@gmail.com',
                         [app.email],
                         fail_silently=False,
@@ -220,5 +148,37 @@ def update_status(request, app_id):
 
     return redirect('view_applications')
 
+
 def thank_you(request):
     return render(request, 'thank_you.html')
+
+
+def custom_login(request):
+    if request.method == 'POST':
+        email = request.POST['username']
+        password = request.POST['password']
+        user = authenticate(request, username=email, password=password)
+
+        if user:
+            login(request, user)
+            return redirect('dashboard')
+        else:
+            return render(request, 'login.html', {'error': 'Invalid credentials'})
+
+    return render(request, 'login.html')
+
+
+def sample_login_view(request):
+    if request.method == 'POST':
+        username = request.POST.get('username')
+        password = request.POST.get('password')
+        user = authenticate(request, username=username, password=password)
+
+        if user is not None:
+            login(request, user)
+            messages.success(request, f'Welcome, {user.first_name or "User"}! You are now logged in.')
+            return render(request, 'view_applications.html')
+        else:
+            messages.error(request, '❌ Invalid email or password.')
+
+    return render(request, 'sample_login.html')

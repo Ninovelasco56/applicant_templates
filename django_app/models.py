@@ -19,6 +19,8 @@ class Application(models.Model):
     status = models.CharField(max_length=30, choices=STATUS_CHOICES, default='pending')
     interview_date = models.DateTimeField(null=True, blank=True)  # You added this
     created_at = models.DateTimeField(auto_now_add=True)          # ✅ You missed this part
+    scheduled_date = models.DateTimeField(null=True, blank=True)
+
 
     def __str__(self):
         return f"{self.first_name} {self.last_name}"
