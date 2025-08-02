@@ -11,7 +11,61 @@ from django.db.models import Case, When, Value, IntegerField
 from django.utils import timezone
 from django.conf import settings
 
-from .models import Application
+from .models import Application, Education, WorkExperience, EmergencyContact, DocumentChecklist, ApplicantFile
+from django.shortcuts import get_object_or_404
+
+def applicant_detail(request, app_id):
+    app = get_object_or_404(Application, id=app_id)
+    education = Education.objects.filter(application=app)
+    work = WorkExperience.objects.filter(application=app)
+    emergency = EmergencyContact.objects.filter(application=app).first()
+    documents = DocumentChecklist.objects.filter(application=app)
+    files = ApplicantFile.objects.filter(application=app)
+
+    context = {
+        'app': app,
+        'education': education,
+        'work': work,
+        'emergency': emergency,
+        'documents': documents,
+        'files': files,
+    }
+    return render(request, 'applicant_detail.html', context)
+
+def aplicantes(request):
+    applicants = Application.objects.prefetch_related(
+        'educations',
+        'work_experiences',
+        'documents',
+        'files'
+    ).all().order_by('-created_at')  # Optional sort
+
+    return render(request, 'aplicantes.html', {
+        'applicants': applicants
+    })
+
+
+# def submit_application(request):
+#     if request.method == 'POST':
+#         app = Application.objects.create(
+#             first_name=request.POST['firstName'],
+#             last_name=request.POST['lastName'],
+#             email=request.POST['email'],
+#             contact=request.POST['contact'],
+#             resume=request.FILES['resume']
+#         )
+
+#         send_mail(
+#             'Application Received',
+#             f"Thank you {app.first_name}, we received your application!",
+#             'princevelasco56@gmail.com',
+#             [app.email],
+#             fail_silently=False,
+#         )
+
+#         return redirect('thank_you')
+
+#     return render(request, 'applicant_form.html')
 
 
 def submit_application(request):
@@ -21,9 +75,35 @@ def submit_application(request):
             last_name=request.POST['lastName'],
             email=request.POST['email'],
             contact=request.POST['contact'],
-            resume=request.FILES['resume']
+            address=request.POST.get('address', ''),
+            resume=request.FILES.get('resume')
         )
 
+        # Education
+        for edu in request.POST.getlist('education[]'):
+            if edu.strip():
+                Education.objects.create(application=app, detail=edu)
+
+        # Work Experience
+        for work in request.POST.getlist('work[]'):
+            if work.strip():
+                WorkExperience.objects.create(application=app, detail=work)
+
+        # Emergency Contact
+        EmergencyContact.objects.create(
+            application=app,
+            contact_info=request.POST.get('emergency_contact')
+        )
+
+        # Documents (checkboxes)
+        for doc in request.POST.getlist('documents[]'):
+            DocumentChecklist.objects.create(application=app, document_type=doc)
+
+        # Additional files
+        for file in request.FILES.getlist('files'):
+            ApplicantFile.objects.create(application=app, file_type='Other', file=file)
+
+        # Confirmation Email
         send_mail(
             'Application Received',
             f"Thank you {app.first_name}, we received your application!",
@@ -185,12 +265,22 @@ def sample_login_view(request):
 
 
 def view_applicants(request):
-    sort_by = request.GET.get('sort', '-created_at')  # Default: latest first
-    status_filter = request.GET.get('status')          # Optional status filter
+    sort_by = request.GET.get('sort', '-created_at')
+    status_filter = request.GET.get('status')
 
     applicants = Application.objects.all().order_by(sort_by)
+
     if status_filter:
         applicants = applicants.filter(status=status_filter)
+
+    # ✅ This will include related models
+    applicants = Application.objects.prefetch_related(
+    'educations', 
+    'work_experiences', 
+    'documents', 
+    'files'  # changed from 'applicantfile_set' to 'files'
+)
+
 
     context = {
         'applicants': applicants,

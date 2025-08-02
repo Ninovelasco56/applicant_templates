@@ -1,5 +1,4 @@
 from django.db import models
-from django.db import models
 
 class Application(models.Model):
     STATUS_CHOICES = [
@@ -15,21 +14,40 @@ class Application(models.Model):
     last_name = models.CharField(max_length=100)
     email = models.EmailField()
     contact = models.CharField(max_length=20)
+    address = models.CharField(max_length=255, blank=True, null=True)
+    
     resume = models.FileField(upload_to='resumes/', null=True, blank=True)
     status = models.CharField(max_length=30, choices=STATUS_CHOICES, default='pending')
-    interview_date = models.DateTimeField(null=True, blank=True)  # You added this
-    created_at = models.DateTimeField(auto_now_add=True)          # ✅ You missed this part
+    interview_date = models.DateTimeField(null=True, blank=True)
     scheduled_date = models.DateTimeField(null=True, blank=True)
-
+    created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
         return f"{self.first_name} {self.last_name}"
 
+
 class ApplicantFile(models.Model):
-    application = models.ForeignKey(Application, on_delete=models.CASCADE)
+    application = models.ForeignKey(Application, on_delete=models.CASCADE, related_name='files')  # ✅ renamed
     file_type = models.CharField(max_length=50)
     file = models.FileField(upload_to='applicant_files/')
     uploaded_at = models.DateTimeField(auto_now_add=True)
 
-interview_date = models.DateTimeField(null=True, blank=True)
-created_at = models.DateTimeField(auto_now_add=True)  # For sorting by date applied
+
+class Education(models.Model):
+    application = models.ForeignKey(Application, on_delete=models.CASCADE, related_name='educations')
+    detail = models.CharField(max_length=255)
+
+
+class WorkExperience(models.Model):
+    application = models.ForeignKey(Application, on_delete=models.CASCADE, related_name='work_experiences')
+    detail = models.CharField(max_length=255)
+
+
+class EmergencyContact(models.Model):
+    application = models.OneToOneField(Application, on_delete=models.CASCADE, related_name='emergency_contact')
+    contact_info = models.CharField(max_length=255)
+
+
+class DocumentChecklist(models.Model):
+    application = models.ForeignKey(Application, on_delete=models.CASCADE, related_name='documents')
+    document_type = models.CharField(max_length=50)
