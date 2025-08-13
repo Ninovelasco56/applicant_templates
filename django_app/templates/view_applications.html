@@ -50,36 +50,6 @@
   {% endif %}
 </td>
           <td>
-  <form method="POST" action="{% url 'update_status' app.id %}">
-    {% csrf_token %}
-    <select name="status" class="form-select" onchange="handleStatusChange(this, '{{ app.id }}')">
-      {% for value, label in status_choices %}
-      <option value="{{ value }}" {% if app.status == value %}selected{% endif %}>{{ label }}</option>
-      {% endfor %}
-    </select>
-
-    <div id="date-picker-{{ app.id }}" class="mt-2" style="display:none;">
-      <label class="form-label">Select Schedule:</label>
-      <input type="datetime-local" name="scheduled_date" class="form-control" />
-      <button type="submit" class="btn btn-sm btn-success mt-2">Confirm Schedule</button>
-    </div>
-  </form>
-</td>
-
-<script>
-  function handleStatusChange(select, appId) {
-    const val = select.value;
-    const dateDiv = document.getElementById(`date-picker-${appId}`);
-    const needsDate = ['for_interview', 'demo_scheduled', 'psych_test'];
-
-    if (needsDate.includes(val)) {
-      dateDiv.style.display = 'block';
-    } else {
-      dateDiv.style.display = 'none';
-      select.form.submit();
-    }
-  }
-</script>
 
         </tr>
         {% empty %}

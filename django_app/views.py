@@ -14,6 +14,52 @@ from django.conf import settings
 from .models import Application, Education, WorkExperience, EmergencyContact, DocumentChecklist, ApplicantFile
 from django.shortcuts import get_object_or_404
 
+from .models import FacultyRequest
+
+def faculty_request_view(request):
+    if request.method == 'POST':
+        name = request.POST.get('professor_name')
+        request_type = request.POST.get('request_type')
+        purpose = request.POST.get('purpose')
+        makeup_date = request.POST.get('makeup_date') or None
+        makeup_time = request.POST.get('makeup_time') or None
+
+        FacultyRequest.objects.create(
+            professor_name=name,
+            request_type=request_type,
+            purpose=purpose,
+            makeup_date=makeup_date,
+            makeup_time=makeup_time,
+        )
+        return render(request, 'faculty_request_form.html', {'name': name})
+    
+    return render(request, 'faculty_request_form.html')
+
+def admin_request_list(request):
+    profs = FacultyRequest.objects.values_list('professor_name', flat=True).distinct()
+    return render(request, 'admin_request_list.html', {'profs': profs})
+
+def admin_view_requests(request, name):
+    requests = FacultyRequest.objects.filter(professor_name=name)
+    return render(request, 'admin_prof_requests.html', {'requests': requests, 'prof_name': name})
+
+def update_request_status(request, request_id, action):
+    req = FacultyRequest.objects.get(id=request_id)
+    req.status = action
+    req.save()
+
+    # Email faculty (hardcoded as per instruction)
+    send_mail(
+        subject=f'Request {action.capitalize()}',
+        message=f'Hello {req.professor_name},\n\nYour request for "{req.get_request_type_display()}" has been {action}.',
+        from_email=settings.DEFAULT_FROM_EMAIL,
+        recipient_list=[req.email],
+        fail_silently=False,
+    )
+
+    return redirect('admin_view_requests', name=req.professor_name)
+
+
 def applicant_detail(request, app_id):
     app = get_object_or_404(Application, id=app_id)
     education = Education.objects.filter(application=app)
